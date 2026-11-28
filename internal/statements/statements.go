@@ -16,20 +16,30 @@ import (
 	"github.com/mateuszalmannai/moneymoney-go/internal/pdftext"
 )
 
-// EnvVar overrides the statements folder.
+// EnvVar overrides the statements folder when no folder is passed in.
 const EnvVar = "MONEYMONEY_STATEMENTS_DIR"
 
 // DefaultMaxChars caps the text returned by Get.
 const DefaultMaxChars = 8000
 
-// BaseDir is the folder holding one subfolder per account.
-func BaseDir() string {
-	if dir := os.Getenv(EnvVar); dir != "" {
-		return dir
-	}
+// DefaultDir is the folder where MoneyMoney itself keeps statements.
+func DefaultDir() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, "Library", "Containers", "com.moneymoney-app.retail", "Data",
 		"Library", "Application Support", "MoneyMoney", "Statements")
+}
+
+// BaseDir is the folder holding one subfolder per account: dir if given,
+// else $MONEYMONEY_STATEMENTS_DIR, else MoneyMoney's own folder. custom
+// reports whether the folder was chosen by the user.
+func BaseDir(dir string) (base string, custom bool) {
+	if dir != "" {
+		return dir, true
+	}
+	if env := os.Getenv(EnvVar); env != "" {
+		return env, true
+	}
+	return DefaultDir(), false
 }
 
 // Entry describes one statement file.
@@ -48,37 +58,41 @@ func entry(account, path string, info os.FileInfo) Entry {
 	}
 }
 
-// List returns statement files, newest first. account matches a folder name
-// case-insensitively; since (YYYY-MM-DD) keeps files modified on or after it.
-func List(account, since string) ([]Entry, error) {
+// List returns statement files under dir (see BaseDir), newest first.
+// account matches a folder name case-insensitively; since (YYYY-MM-DD) keeps
+// files modified on or after it.
+func List(dir, account, since string) ([]Entry, error) {
 	if since != "" {
 		if _, err := time.Parse("2006-01-02", since); err != nil {
 			return nil, fmt.Errorf("since must be YYYY-MM-DD, got %q", since)
 		}
 	}
-	base := BaseDir()
+	base, custom := BaseDir(dir)
 	found := []Entry{}
 	folders, err := os.ReadDir(base)
 	if errors.Is(err, os.ErrNotExist) {
-		return found, nil
+		if custom {
+			return nil, fmt.Errorf("statements folder not found: %s", base)
+		}
+		return found, nil // MoneyMoney has not downloaded any statements
 	}
 	if err != nil {
 		return nil, fmt.Errorf("could not list statements: %v%s", err, permissionHint(err))
 	}
 	for _, folder := range folders {
-		dir := filepath.Join(base, folder.Name())
-		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		sub := filepath.Join(base, folder.Name())
+		if info, err := os.Stat(sub); err != nil || !info.IsDir() {
 			continue
 		}
 		if account != "" && !strings.EqualFold(folder.Name(), account) {
 			continue
 		}
-		files, err := os.ReadDir(dir)
+		files, err := os.ReadDir(sub)
 		if err != nil {
 			continue
 		}
 		for _, f := range files {
-			path := filepath.Join(dir, f.Name())
+			path := filepath.Join(sub, f.Name())
 			info, err := os.Stat(path)
 			if err != nil || !info.Mode().IsRegular() {
 				continue
@@ -108,13 +122,14 @@ type Statement struct {
 }
 
 // permissionHint explains macOS's app-container protection, which blocks
-// reading MoneyMoney's folder until the terminal app is allowed to.
+// reading MoneyMoney's folder from other apps.
 func permissionHint(err error) string {
 	if !errors.Is(err, fs.ErrPermission) {
 		return ""
 	}
-	return " (macOS protects MoneyMoney's folder: allow the app running this command, e.g. your terminal, " +
-		"under System Settings > Privacy & Security > Full Disk Access, then restart it)"
+	return " (macOS protects MoneyMoney's folder from other apps: copy the statements into a folder of your own, " +
+		"one subfolder per account, and pass it with --dir or MONEYMONEY_STATEMENTS_DIR; or give the app " +
+		"running this command Full Disk Access, which also opens every other protected location to it)"
 }
 
 // safeExtract turns a crash on a malformed PDF into an error.
@@ -132,12 +147,14 @@ func within(base, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// Get reads one statement and extracts its text, best effort.
-func Get(account, name string, maxChars int) (Statement, error) {
+// Get reads one statement under dir (see BaseDir) and extracts its text,
+// best effort.
+func Get(dir, account, name string, maxChars int) (Statement, error) {
 	if maxChars < 1 {
 		return Statement{}, fmt.Errorf("max chars must be >= 1, got %d", maxChars)
 	}
-	base, err := filepath.Abs(BaseDir())
+	baseDir, _ := BaseDir(dir)
+	base, err := filepath.Abs(baseDir)
 	if err != nil {
 		return Statement{}, err
 	}

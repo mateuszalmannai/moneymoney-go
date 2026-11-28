@@ -368,19 +368,19 @@ func TestStatementsTruncateAndMask(t *testing.T) {
 		}
 	}
 	e := env(&fakeSource{})
-	out, err := e.Statements("", "", 2)
+	out, err := e.Statements("", "", "", 2)
 	body := decode(t, out, err)
 	eq(t, body["total_count"], 3.0)
 	eq(t, body["truncated"], true)
 	if _, ok := body["statements"].([]any)[0].(map[string]any)["path"]; ok {
 		t.Fatal("paths must not leak")
 	}
-	if _, err := e.Statements("", "", 0); err == nil {
+	if _, err := e.Statements("", "", "", 0); err == nil {
 		t.Fatal("limit 0")
 	}
 
 	text := func(mask *bool) string {
-		st, err := e.Statement("A", "1.pdf", 8000, mask)
+		st, err := e.Statement("", "A", "1.pdf", 8000, mask)
 		return decode(t, st, err)["text"].(string)
 	}
 	yes, no := true, false
@@ -391,7 +391,7 @@ func TestStatementsTruncateAndMask(t *testing.T) {
 	if !strings.Contains(text(nil), "DE****") || !strings.Contains(text(&no), "DE89370400440532013000") {
 		t.Fatal("env default and reveal")
 	}
-	if _, err := e.Statement("A", "missing.pdf", 10, nil); err == nil {
+	if _, err := e.Statement("", "A", "missing.pdf", 10, nil); err == nil {
 		t.Fatal("missing")
 	}
 }

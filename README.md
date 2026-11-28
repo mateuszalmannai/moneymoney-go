@@ -96,9 +96,16 @@ To let Claude run the tool without asking each time, allow it in `~/.claude/sett
 
 ## Statements
 
-MoneyMoney keeps downloaded statements in `~/Library/Containers/com.moneymoney-app.retail/Data/Library/Application Support/MoneyMoney/Statements`, one folder per account. `MONEYMONEY_STATEMENTS_DIR` overrides the location.
+MoneyMoney keeps downloaded statements in `~/Library/Containers/com.moneymoney-app.retail/Data/Library/Application Support/MoneyMoney/Statements`, one folder per account.
 
-macOS protects that folder. If `moneymoney statements` reports "operation not permitted", give the app running the command, for example your terminal, Full Disk Access under System Settings → Privacy & Security, then restart that app.
+macOS protects that folder: it sits in MoneyMoney's sandbox container, which other apps may not read. The other commands are unaffected, because they ask the running MoneyMoney app over AppleScript instead of reading its files. If `moneymoney statements` reports "operation not permitted", you have two ways to give it the statements:
+
+- **Use a folder of your own (recommended).** Copy the PDFs into a folder outside the container, with one subfolder per account like MoneyMoney's own, and point the commands at it:
+    - per call with `--dir`, for example `moneymoney statements --dir ~/Documents/Statements`;
+    - or by default with `MONEYMONEY_STATEMENTS_DIR=~/Documents/Statements`. A `--dir` flag beats the variable.
+- **Grant Full Disk Access.** Allow the app that runs the command, for example your terminal, under System Settings → Privacy & Security → Full Disk Access, then restart that app. macOS checks the app that starts `moneymoney`, not the binary itself, so this opens every protected location (Mail, Messages, Safari, other apps' data) to everything run from that app, including commands an AI assistant runs. That is far broader than reading statements needs.
+
+A folder you name with `--dir` or `MONEYMONEY_STATEMENTS_DIR` must exist; MoneyMoney's own folder being absent just means no statements were downloaded, so that gives an empty list.
 
 Text extraction is built in and handles the machine-generated PDFs banks send. The `extraction` field reports `full`, `partial` (some glyphs could not be mapped) or `unavailable` (no readable text, for example a scan).
 

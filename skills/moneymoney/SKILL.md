@@ -23,7 +23,7 @@ Run `moneymoney --help` for every flag. Add `--pretty` only when the user wants 
 - `moneymoney category-total (--category NAME | --prefix PATH) [range] [--convert-to EUR]`: sum and count for one category (leaf name or full path such as `Food > Groceries`) or a whole subtree (`--prefix Food`).
 - `moneymoney cashflow [range] [--freq monthly|quarterly|yearly] [--convert-to EUR]`: income, expenses and net per period, oldest first. Use it for "am I saving more or less" instead of dumping transactions.
 - `moneymoney budgets [--from D] [--to D]`: MoneyMoney's category budgets against actual spend, by default for the current month.
-- `moneymoney statements [--account FOLDER] [--since D]` and `moneymoney statement <folder> <file>`: list and read the PDF statements MoneyMoney downloaded. `extraction` says whether the text is `full`, `partial` or `unavailable`.
+- `moneymoney statements [--dir DIR] [--account FOLDER] [--since D]` and `moneymoney statement <folder> <file> [--dir DIR]`: list and read the PDF statements MoneyMoney downloaded. `extraction` says whether the text is `full`, `partial` or `unavailable`. `--dir` reads from a folder the user keeps copies in (one subfolder per account) instead of MoneyMoney's own.
 
 A range is `--from D --to D --account A`. Dates are `YYYY-MM-DD`; without `--from`, commands look back 90 days. `--account` takes a name, IBAN, account number, UUID or group name.
 
@@ -40,7 +40,7 @@ A range is `--from D --to D --account A`. Dates are `YYYY-MM-DD`; without `--fro
 - "database is locked": ask the user to unlock MoneyMoney, then retry.
 - "did not answer": MoneyMoney is busy (often a bank sync) or has a dialog open; ask the user to check the app.
 - "not authorized" or an Automation error: the user must allow the terminal app to control MoneyMoney under System Settings > Privacy & Security > Automation.
-- "operation not permitted" on statements: macOS protects MoneyMoney's folder; the user must give the terminal app Full Disk Access.
+- "operation not permitted" on statements: macOS protects MoneyMoney's folder from other apps. Suggest the user copy the PDFs into a folder of their own and pass it with `--dir` or `MONEYMONEY_STATEMENTS_DIR`. Full Disk Access for the terminal also works, but it opens all protected data (mail, messages, other apps) to everything run there, so mention it only as the broader alternative and never push for it.
 
 ## Care with financial data
 

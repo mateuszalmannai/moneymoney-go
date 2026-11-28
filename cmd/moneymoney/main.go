@@ -36,8 +36,8 @@ Usage:
   moneymoney category-total (--category NAME | --prefix PATH) [range] [--convert-to CUR]
   moneymoney cashflow [range] [--freq monthly|quarterly|yearly] [--convert-to CUR]
   moneymoney budgets [--from D] [--to D] [--convert-to CUR]
-  moneymoney statements [--account FOLDER] [--since D] [--limit N]
-  moneymoney statement <account folder> <file name> [--max-chars N] [--mask-ids]
+  moneymoney statements [--dir DIR] [--account FOLDER] [--since D] [--limit N]
+  moneymoney statement <account folder> <file name> [--dir DIR] [--max-chars N] [--mask-ids]
   moneymoney version
 
 Range:
@@ -50,7 +50,9 @@ for category-total it is a leaf name or full path (Food > Groceries).
 --convert-to converts totals at ECB reference rates (fetched online, cached 12h).
 --mask-ids masks IBANs and account numbers; --mask-ids=false reveals them when
 MONEYMONEY_MASK_IDS=1 makes masking the default.
---pretty indents the JSON. MONEYMONEY_STATEMENTS_DIR overrides the statements folder.
+--dir reads statements from DIR (one subfolder per account) instead of
+MoneyMoney's own folder, which macOS blocks without Full Disk Access;
+MONEYMONEY_STATEMENTS_DIR sets a default. --pretty indents the JSON.
 `
 
 func main() {
@@ -144,13 +146,13 @@ var spec = map[string][]string{
 	"category-total": {"from", "to", "account", "category", "prefix", "convert-to"},
 	"cashflow":       {"from", "to", "account", "freq", "convert-to"},
 	"budgets":        {"from", "to", "convert-to"},
-	"statements":     {"account", "since", "limit"},
-	"statement":      {"max-chars", "mask-ids"},
+	"statements":     {"dir", "account", "since", "limit"},
+	"statement":      {"dir", "max-chars", "mask-ids"},
 }
 
 type options struct {
 	from, to, account, category, counterparty, purpose, prefix string
-	convertTo, by, freq, since                                 string
+	convertTo, by, freq, since, dir                            string
 	fromA, toA, fromB, toB                                     string
 	limit, top, minOcc, maxChars                               int
 	mask                                                       triBool
@@ -205,6 +207,7 @@ func run(args []string, out io.Writer, env *tools.Env) error {
 		"prefix":          func() { fs.StringVar(&o.prefix, "prefix", "", "") },
 		"freq":            func() { fs.StringVar(&o.freq, "freq", "monthly", "") },
 		"since":           func() { fs.StringVar(&o.since, "since", "", "") },
+		"dir":             func() { fs.StringVar(&o.dir, "dir", "", "") },
 		"max-chars":       func() { fs.IntVar(&o.maxChars, "max-chars", statements.DefaultMaxChars, "") },
 	}
 	for _, name := range allowed {
@@ -272,9 +275,9 @@ func run(args []string, out io.Writer, env *tools.Env) error {
 	case "budgets":
 		result, err = env.Budgets(o.from, o.to, o.convertTo)
 	case "statements":
-		result, err = env.Statements(o.account, o.since, o.limit)
+		result, err = env.Statements(o.dir, o.account, o.since, o.limit)
 	case "statement":
-		result, err = env.Statement(pos[0], pos[1], o.maxChars, o.mask.v)
+		result, err = env.Statement(o.dir, pos[0], pos[1], o.maxChars, o.mask.v)
 	}
 	if err != nil {
 		return err

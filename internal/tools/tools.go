@@ -573,12 +573,13 @@ func (e *Env) Budgets(from, to, convertTo string) (*obj, error) {
 	return payload.Set("budgets", report.Budgets).Set("unbudgeted_count", report.UnbudgetedCount), nil
 }
 
-// Statements lists downloaded bank statements, newest first.
-func (e *Env) Statements(account, since string, limit int) (*obj, error) {
+// Statements lists downloaded bank statements, newest first. dir overrides
+// the statements folder (see statements.BaseDir).
+func (e *Env) Statements(dir, account, since string, limit int) (*obj, error) {
 	if err := checkLimit(limit, 1000); err != nil {
 		return nil, err
 	}
-	found, err := statements.List(account, since)
+	found, err := statements.List(dir, account, since)
 	if err != nil {
 		return nil, err
 	}
@@ -590,8 +591,8 @@ func (e *Env) Statements(account, since string, limit int) (*obj, error) {
 
 // Statement reads one statement with its extracted text. Masking applies
 // to valid IBANs in the text.
-func (e *Env) Statement(account, name string, maxChars int, mask *bool) (statements.Statement, error) {
-	st, err := statements.Get(account, name, maxChars)
+func (e *Env) Statement(dir, account, name string, maxChars int, mask *bool) (statements.Statement, error) {
+	st, err := statements.Get(dir, account, name, maxChars)
 	if err != nil {
 		return st, err
 	}

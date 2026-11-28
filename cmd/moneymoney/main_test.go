@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -110,5 +112,27 @@ func TestRuntimeErrorsAreNotUsageErrors(t *testing.T) {
 	_, _, err := call(t, "transactions", "--limit", "0")
 	if err == nil || isUsage(err) {
 		t.Fatal(err)
+	}
+}
+
+func TestStatementsDirFlag(t *testing.T) {
+	t.Setenv("MONEYMONEY_STATEMENTS_DIR", "")
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "Giro"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Giro", "2026-10.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body, _, err := call(t, "statements", "--dir", dir)
+	if err != nil || body["total_count"] != 1.0 {
+		t.Fatal(body, err)
+	}
+	body, _, err = call(t, "statement", "Giro", "2026-10.txt", "--dir", dir)
+	if err != nil || body["extraction"] != "unavailable" {
+		t.Fatal(body, err)
+	}
+	if _, _, err := call(t, "statements", "--dir", filepath.Join(dir, "absent")); err == nil || isUsage(err) {
+		t.Fatal("missing --dir folder should be a runtime error:", err)
 	}
 }
